@@ -9,7 +9,9 @@ fitEnrollment(
   enroll_model = "b-spline",
   nknots = 0,
   accrualTime = 0,
-  showplot = TRUE
+  showplot = TRUE,
+  generate_plot = TRUE,
+  interactive_plot = TRUE
 )
 }
 \arguments{
@@ -29,6 +31,11 @@ model. Must start with 0, e.g., c(0, 30) breaks the time axis into
 
 \item{showplot}{A Boolean variable to control whether or not to
 show the fitted enrollment curve. By default, it is set to \code{TRUE}.}
+
+\item{generate_plot}{Whether to generate plots.}
+
+\item{interactive_plot}{Whether to produce interactive plots using
+plotly or static plots using ggplot2.}
 }
 \value{
 A list of results from the model fit including key information

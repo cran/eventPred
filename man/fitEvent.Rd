@@ -13,7 +13,9 @@ fitEvent(
   m = 5,
   showplot = TRUE,
   by_treatment = FALSE,
-  covariates = NULL
+  covariates = NULL,
+  generate_plot = TRUE,
+  interactive_plot = TRUE
 )
 }
 \arguments{
@@ -65,6 +67,11 @@ it is set to \code{FALSE}.}
 \item{covariates}{The names of baseline covariates from the input
 data frame to include in the event model, e.g., c("age", "sex").
 Factor variables need to be declared in the input data frame.}
+
+\item{generate_plot}{Whether to generate plots.}
+
+\item{interactive_plot}{Whether to produce interactive plots using
+plotly or static plots using ggplot2.}
 }
 \value{
 A list of results from the model fit including key information

@@ -18,7 +18,9 @@ predictEnrollment(
   ngroups = 1,
   alloc = NULL,
   treatment_label = NULL,
-  fix_parameter = FALSE
+  fix_parameter = FALSE,
+  generate_plot = TRUE,
+  interactive_plot = TRUE
 )
 }
 \arguments{
@@ -75,6 +77,11 @@ in the observed data if \code{df} is not \code{NULL}.}
 likelihood estimates when generating new data for prediction.
 Defaults to FALSE, in which case, parameters will be drawn from
 their approximate posterior distributions.}
+
+\item{generate_plot}{Whether to generate plots.}
+
+\item{interactive_plot}{Whether to produce interactive plots using
+plotly or static plots using ggplot2.}
 }
 \value{
 A list of prediction results, which includes important information

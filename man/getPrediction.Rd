@@ -46,7 +46,9 @@ getPrediction(
   event_prior_with_covariates = NULL,
   covariates_dropout = NULL,
   dropout_prior_with_covariates = NULL,
-  fix_parameter = FALSE
+  fix_parameter = FALSE,
+  generate_plot = TRUE,
+  interactive_plot = TRUE
 )
 }
 \arguments{
@@ -224,6 +226,11 @@ parameters in the presence of covariates.}
 likelihood estimates when generating new data for prediction.
 Defaults to \code{FALSE}, in which case, parameters will be drawn from
 their approximate posterior distribution.}
+
+\item{generate_plot}{Whether to generate plots.}
+
+\item{interactive_plot}{Whether to produce interactive plots using
+plotly or static plots using ggplot2.}
 }
 \value{
 A list that includes the fits of observed data models,

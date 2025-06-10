@@ -8,7 +8,9 @@ summarizeObserved(
   df,
   to_predict = "event only",
   showplot = TRUE,
-  by_treatment = FALSE
+  by_treatment = FALSE,
+  generate_plot = TRUE,
+  interactive_plot = TRUE
 )
 }
 \arguments{
@@ -29,6 +31,11 @@ show the observed data plots. By default, it is set to \code{TRUE}.}
 \item{by_treatment}{A Boolean variable to control whether or not to
 summarize observed data by treatment group. By default,
 it is set to \code{FALSE}.}
+
+\item{generate_plot}{Whether to generate plots.}
+
+\item{interactive_plot}{Whether to produce interactive plots using
+plotly or static plots using ggplot2.}
 }
 \value{
 A list that includes a range of summary statistics,
