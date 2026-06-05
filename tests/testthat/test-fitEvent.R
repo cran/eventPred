@@ -239,3 +239,19 @@ testthat::test_that("cox event model", {
 
   testthat::expect_equal(a, b)
 })
+
+
+testthat::test_that("cox event model validates m using distinct event times", {
+  df <- interimData2
+  df$time[df$event == 1] <- 10
+
+  testthat::expect_error(
+    fitEvent(
+      df = df,
+      event_model = "cox",
+      m = 2,
+      showplot = FALSE,
+      by_treatment = FALSE),
+    "distinct observed event times"
+  )
+})

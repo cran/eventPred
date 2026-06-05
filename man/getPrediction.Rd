@@ -48,7 +48,8 @@ getPrediction(
   dropout_prior_with_covariates = NULL,
   fix_parameter = FALSE,
   generate_plot = TRUE,
-  interactive_plot = TRUE
+  interactive_plot = TRUE,
+  nthreads = 0
 )
 }
 \arguments{
@@ -231,11 +232,51 @@ their approximate posterior distribution.}
 
 \item{interactive_plot}{Whether to produce interactive plots using
 plotly or static plots using ggplot2.}
+
+\item{nthreads}{Integer number of threads to use for `data.table' (0 means
+the default data.table behavior).}
 }
 \value{
-A list that includes the fits of observed data models,
-as well as simulated enrollment data for new subjects and
-simulated event data for ongoing and new subjects.
+A list containing model-fit objects and prediction objects.
+
+The model-fit objects summarize either:
+\itemize{
+\item the fitted models based on the observed data, or
+\item the posterior distribution of the model parameters when prior
+information is supplied.
+}
+
+The prediction objects may include:
+\itemize{
+\item simulated enrollment data for future subjects, and
+\item simulated event data for both ongoing subjects and future subjects.
+}
+
+At the design stage, all predictions are based solely on prior
+information. In that case, the output includes \code{enroll_prior},
+\code{event_prior}, and \code{dropout_prior}.
+
+At the analysis stage, predictions are based on:
+\itemize{
+\item the observed-data likelihood when no prior is provided, or
+\item the posterior distribution when prior information is provided.
+}
+
+When prior information is incorporated, the parameter vector
+\code{theta} in \code{enroll_post}, \code{event_post},
+\code{event_post_with_covariates}, \code{dropout_post}, and
+\code{dropout_post_with_covariates} represents a weighted average of
+the prior mean and the maximum likelihood estimate. The corresponding
+variance-covariance matrix \code{vtheta} is the inverse of the total
+information matrix, where the total information is the sum of:
+\itemize{
+\item the information from the prior distribution, and
+\item the information from the observed-data likelihood.
+}
+
+In addition to the model-fit objects, the output also includes the
+analysis stage at which prediction is performed, the prediction target,
+and the enrollment and event prediction results when applicable.
 }
 \description{
 Performs enrollment and event prediction by utilizing
@@ -297,11 +338,14 @@ for enhanced modeling flexibility.
 set.seed(3000)
 
 pred <- getPrediction(
-  df = interimData2, to_predict = "event only",
+  df = interimData2,
+  to_predict = "event only",
   target_d = 200,
   event_model = "weibull",
   dropout_model = "exponential",
-  pilevel = 0.90, nreps = 100)
+  pilevel = 0.90,
+  nreps = 100,
+  nthreads = 1)
 
 }
 \author{

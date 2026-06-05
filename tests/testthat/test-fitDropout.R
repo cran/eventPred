@@ -179,3 +179,19 @@ testthat::test_that("cox dropout model", {
 
   testthat::expect_equal(a, b)
 })
+
+
+testthat::test_that("cox dropout model validates m_dropout using distinct dropout times", {
+  df <- interimData2
+  df$time[df$dropout == 1] <- 20
+
+  testthat::expect_error(
+    fitDropout(
+      df = df,
+      dropout_model = "cox",
+      m_dropout = 2,
+      showplot = FALSE,
+      by_treatment = FALSE),
+    "distinct observed dropout times"
+  )
+})

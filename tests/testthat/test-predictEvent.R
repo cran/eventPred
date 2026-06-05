@@ -106,3 +106,35 @@ testthat::test_that("event prediction after enrollment completion", {
 
   testthat::expect_equal(a, b)
 })
+
+
+testthat::test_that("cox event/dropout prediction handles oversized tail windows", {
+  set.seed(7100)
+
+  event_fits <- fitEvent(
+    df = interimData2,
+    event_model = "cox",
+    m = 3,
+    showplot = FALSE)
+
+  dropout_fits <- fitDropout(
+    df = interimData2,
+    dropout_model = "cox",
+    m_dropout = 3,
+    showplot = FALSE)
+
+  pred <- predictEvent(
+    df = interimData2,
+    target_d = 200,
+    event_fit = event_fits$fit,
+    m = 999,
+    dropout_fit = dropout_fits$fit,
+    m_dropout = 999,
+    pilevel = 0.90,
+    nreps = 5,
+    showsummary = FALSE,
+    showplot = FALSE)
+
+  testthat::expect_true(is.list(pred))
+  testthat::expect_true(all(c("event_pred_day", "newEvents") %in% names(pred)))
+})

@@ -77,6 +77,8 @@
 #' @param generate_plot Whether to generate plots.
 #' @param interactive_plot Whether to produce interactive plots using
 #'   plotly or static plots using ggplot2.
+#' @param nthreads Integer number of threads to use for `data.table' (0 means
+#'   the default data.table behavior).
 #'
 #' @details
 #' To ensure successful event prediction at the design stage, it is
@@ -127,17 +129,22 @@
 #' event_fits <- fitEvent(
 #'   df = interimData2,
 #'   event_model = "piecewise exponential",
-#'   piecewiseSurvivalTime = c(0, 140, 352))
+#'   piecewiseSurvivalTime = c(0, 140, 352),
+#'   nthreads = 1)
 #'
 #' dropout_fits <- fitDropout(
 #'   df = interimData2,
-#'   dropout_model = "exponential")
+#'   dropout_model = "exponential",
+#'   nthreads = 1)
 #'
 #' event_pred <- predictEvent(
-#'   df = interimData2, target_d = 200,
+#'   df = interimData2,
+#'   target_d = 200,
 #'   event_fit = event_fits$fit,
 #'   dropout_fit = dropout_fits$fit,
-#'   pilevel = 0.90, nreps = 100)
+#'   pilevel = 0.90,
+#'   nreps = 100,
+#'   nthreads = 1)
 #'
 #' @export
 #'
@@ -157,7 +164,15 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
                          dropout_fit_with_covariates = NULL,
                          fix_parameter = FALSE,
                          generate_plot = TRUE,
-                         interactive_plot = TRUE) {
+                         interactive_plot = TRUE,
+                         nthreads = 0) {
+
+  if (nthreads > 0) {
+    old_nthreads <- data.table::getDTthreads()
+    n_physical_cores <- parallel::detectCores(logical = FALSE)
+    data.table::setDTthreads(min(as.integer(nthreads), n_physical_cores))
+    on.exit(data.table::setDTthreads(old_nthreads), add = TRUE)
+  }
 
   if (!is.null(df)) erify::check_class(df, "data.frame")
   erify::check_n(target_d)
@@ -642,7 +657,6 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
     cutofftpdt = as.Date(tp - 1, origin = trialsdt)
     n0 = dt[, .N]
     d0 = dt[, sum(get("event"))]
-    c0 = dt[, sum(get("dropout"))]
     r0 = ongoingSubjects[, .N]
 
     # subjects who have had the event or dropped out
@@ -652,7 +666,6 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
     tp = 1
     n0 = 0
     d0 = 0
-    c0 = 0
     r0 = 0
   }
 
@@ -1060,9 +1073,11 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = event_fit[[j]]$piecewiseSurvivalTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m+1):M]/(tcut[M+1] - tcut[M-m+1])
+            m_use = min(m, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/(tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             survivalTimeNew[cols] = qpwexp(
               runif(ncols), gamma, M+1, tcut, lower.tail = FALSE)
@@ -1153,9 +1168,11 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = event_fit[[j]]$piecewiseSurvivalTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m+1):M]/(tcut[M+1] - tcut[M-m+1])
+            m_use = min(m, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/(tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             p = ppwexp(u0, gamma, M+1, tcut, lower.tail = FALSE)
             survivalTimeOngoing[cols] = qpwexp(
@@ -1258,9 +1275,11 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = event_fit_w_x[[j]]$piecewiseSurvivalTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m+1):M]/(tcut[M+1] - tcut[M-m+1])
+            m_use = min(m, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/(tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             xbeta = as.numeric(as.matrix(x1[,-1]) %*%
                                  theta[(M+1):(M+q_event)])
@@ -1345,10 +1364,12 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = dropout_fit[[j]]$piecewiseDropoutTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m_dropout+1):M]/
-              (tcut[M+1] - tcut[M-m_dropout+1])
+            m_use = min(m_dropout, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/
+              (tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m_dropout+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             dropoutTimeNew[cols] = qpwexp(
               runif(ncols), gamma, M+1, tcut, lower.tail = FALSE)
@@ -1439,10 +1460,12 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = dropout_fit[[j]]$piecewiseDropoutTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m_dropout+1):M]/
-              (tcut[M+1] - tcut[M-m_dropout+1])
+            m_use = min(m_dropout, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/
+              (tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m_dropout+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             p = ppwexp(u0, gamma, M+1, tcut, lower.tail = FALSE)
             dropoutTimeOngoing[cols] = qpwexp(
@@ -1470,7 +1493,7 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
 
           if (model == "exponential") {
             rate = exp(as.numeric(x1 %*% theta))
-            dropoutTimeOngoing[cols] = rexp(ncols)/rate + u0
+            dropoutTimeOngoing[cols] = rexp(ncols, rate) + u0
           } else if (model == "weibull") {
             shape = exp(-theta[q_dropout+2])
             scale = exp(as.numeric(x1 %*% theta[1:(q_dropout+1)]))
@@ -1545,10 +1568,12 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           } else if (model == "cox") {
             tcut = dropout_fit_w_x[[j]]$piecewiseDropoutTime
             M = length(tcut) - 1
-            w = diff(tcut)[(M-m_dropout+1):M]/
-              (tcut[M+1] - tcut[M-m_dropout+1])
+            m_use = min(m_dropout, M)
+            idx = (M-m_use+1):M
+            w = diff(tcut)[idx]/
+              (tcut[M+1] - tcut[M-m_use+1])
             lambda1 = exp(theta[1:M])
-            lambda2 = sum(w*lambda1[(M-m_dropout+1):M])
+            lambda2 = sum(w*lambda1[idx])
             gamma = c(theta[1:M], log(lambda2))
             xbeta = as.numeric(as.matrix(x1[,-1]) %*%
                                  theta[(M+1):(M+q_dropout)])

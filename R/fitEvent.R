@@ -44,6 +44,8 @@
 #' @param generate_plot Whether to generate plots.
 #' @param interactive_plot Whether to produce interactive plots using
 #'   plotly or static plots using ggplot2.
+#' @param nthreads Integer number of threads to use for `data.table' (0 means
+#'   the default data.table behavior).
 #'
 #' @return A list of results from the model fit including key information
 #' such as the event model, \code{model}, the estimated model parameters,
@@ -101,7 +103,8 @@
 #' event_fit <- fitEvent(
 #'   df = interimData2,
 #'   event_model = "piecewise exponential",
-#'   piecewiseSurvivalTime = c(0, 180))
+#'   piecewiseSurvivalTime = c(0, 180),
+#'   nthreads = 1)
 #'
 #' @export
 #'
@@ -111,7 +114,15 @@ fitEvent <- function(df, event_model = "model averaging",
                      showplot = TRUE, by_treatment = FALSE,
                      covariates = NULL,
                      generate_plot = TRUE,
-                     interactive_plot = TRUE) {
+                     interactive_plot = TRUE,
+                     nthreads = 0) {
+
+  if (nthreads > 0) {
+    old_nthreads <- data.table::getDTthreads()
+    n_physical_cores <- parallel::detectCores(logical = FALSE)
+    data.table::setDTthreads(min(as.integer(nthreads), n_physical_cores))
+    on.exit(data.table::setDTthreads(old_nthreads), add = TRUE)
+  }
 
   erify::check_class(df, "data.frame")
 
@@ -123,7 +134,7 @@ fitEvent <- function(df, event_model = "model averaging",
   if (piecewiseSurvivalTime[1] != 0) {
     stop("piecewiseSurvivalTime must start with 0");
   }
-  if (length(piecewiseSurvivalTime) > 1 &
+  if (length(piecewiseSurvivalTime) > 1 &&
       any(diff(piecewiseSurvivalTime) <= 0)) {
     stop("piecewiseSurvivalTime should be increasing")
   }
@@ -175,7 +186,6 @@ fitEvent <- function(df, event_model = "model averaging",
 
     n0 = nrow(df1)
     d0 = df1[, sum(get("event"))]
-    ex0 = df1[, sum(get("time"))]
 
     x = model.matrix(formula, df1)
     q = ncol(x) - 1
@@ -385,9 +395,6 @@ fitEvent <- function(df, event_model = "model averaging",
         "The number of events must be >=", q + 1,
         "to fit a Cox model."))
 
-      erify::check_positive(d0 - m + 1, supplement = paste(
-        "m must be <= the observed number of events", d0))
-
       reg <- phregr(df1, time = "time", event = "event",
                     covariates = covariates)
 
@@ -405,6 +412,9 @@ fitEvent <- function(df, event_model = "model averaging",
       }
 
       M <- nrow(bh)
+      erify::check_positive(M - m + 1, supplement = paste(
+        "m must be <= the number of distinct observed event times", M))
+
       tcut <- c(0, bh$time)
       dt <- diff(tcut)
       lambda1 <- haz/dt
@@ -438,7 +448,9 @@ fitEvent <- function(df, event_model = "model averaging",
       time = seq(0, max(df1$time))
 
       # extrapolate beyond the last observed event time
-      lambda2 <- sum(bh$haz[(M-m+1):M])/(bh$time[M] - bh$time[M-m])
+      m_use <- min(m, M)
+      idx <- (M-m_use+1):M
+      lambda2 <- sum(bh$haz[idx])/(bh$time[M] - bh$time[M-m_use])
       lambda <- c(lambda1, lambda2)
 
       # baseline survival
