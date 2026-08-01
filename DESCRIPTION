@@ -1,6 +1,6 @@
 Package: eventPred
 Title: Event Prediction
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: 
     person("Kaifeng", "Lu", , "kaifenglu@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-6160-7119"))
@@ -15,8 +15,11 @@ Imports: data.table (>= 1.14.10), magrittr (>= 2.0.0), ggplot2 (>=
         1.6.1), numDeriv (>= 2016.8-1.1), purrr (>= 1.0.2), flexsurv
         (>= 2.2.2), erify (>= 0.4.0), stats (>= 3.5.0), shiny (>=
         1.7.1), rlang (>= 1.0.6), lrstat (>= 0.2.12)
-Suggests: knitr (>= 1.45), rmarkdown (>= 2.25), testthat (>= 3.0.0),
-        pkgdown (>= 2.2.0)
+Suggests: DT (>= 0.23), dplyr (>= 1.0.0), jsonlite (>= 1.8.0), knitr
+        (>= 1.45), prompter (>= 1.0.0), rmarkdown (>= 2.25), readxl (>=
+        1.4.0), shinybusy (>= 0.3.1), shinyFeedback (>= 0.4.0), shinyjs
+        (>= 2.1.0), shinyMatrix (>= 0.8.0), testthat (>= 3.0.0),
+        pkgdown (>= 2.2.0), writexl (>= 1.4.2)
 Depends: R (>= 3.5.0)
 VignetteBuilder: knitr
 LazyData: true
@@ -27,8 +30,8 @@ Config/testthat/edition: 3
 Config/roxygen2/version: 8.0.0
 RoxygenNote: 7.3.3
 NeedsCompilation: no
-Packaged: 2026-06-05 01:55:13 UTC; kaife
+Packaged: 2026-08-01 13:19:40 UTC; kaife
 Author: Kaifeng Lu [aut, cre] (ORCID: <https://orcid.org/0000-0002-6160-7119>)
 Maintainer: Kaifeng Lu <kaifenglu@gmail.com>
 Repository: CRAN
-Date/Publication: 2026-06-05 07:30:08 UTC
+Date/Publication: 2026-08-01 14:30:02 UTC
