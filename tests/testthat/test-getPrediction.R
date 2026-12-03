@@ -81,6 +81,11 @@ testthat::test_that("event prediction during enrollment phase", {
   b <- c(1231, 835, 2018)
 
   testthat::expect_equal(a, b)
+  testthat::expect_false(anyNA(pred1$subject_data$draw))
+  testthat::expect_equal(
+    nrow(pred1$subject_data),
+    sum(interimData1$event | interimData1$dropout) +
+      nrow(pred1$event_pred$newEvents))
 })
 
 
@@ -99,6 +104,33 @@ testthat::test_that("event prediction after enrollment completion", {
   b <- c(1027, 1003, 1099)
 
   testthat::expect_equal(a, b)
+})
+
+testthat::test_that("event subject data includes stopped and simulated subjects only", {
+  df <- interimData2
+  df$marker <- seq_len(nrow(df))
+  stopped_ids <- sort(df$usubjid[df$event | df$dropout])
+  ongoing_ids <- sort(df$usubjid[!df$event & !df$dropout])
+
+  for (by_treatment in c(FALSE, TRUE)) {
+    set.seed(3000)
+    pred <- getPrediction(
+      df = df, to_predict = "event only", target_d = 200,
+      event_model = "weibull", dropout_model = "exponential",
+      nreps = 3, by_treatment = by_treatment, nthreads = 1,
+      showsummary = FALSE, showplot = FALSE, generate_plot = FALSE)
+
+    subjects <- pred$subject_data
+    testthat::expect_false(anyNA(subjects$draw))
+    testthat::expect_equal(sort(subjects$usubjid[subjects$draw == 0]),
+                           stopped_ids)
+    for (i in 1:3) {
+      testthat::expect_equal(sort(subjects$usubjid[subjects$draw == i]),
+                             ongoing_ids)
+    }
+    testthat::expect_equal(
+      subjects$marker, df$marker[match(subjects$usubjid, df$usubjid)])
+  }
 })
 
 

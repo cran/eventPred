@@ -1,3 +1,10 @@
+# eventPred 0.3.2
+
+* fixed `getPrediction` subject data to exclude observed ongoing subjects with missing draw numbers
+* added incremental counts between consecutive prediction time points after the data cutoff (`n_incr`, `lower_incr`, `upper_incr`, `mean_incr`, `var_incr`) to `enroll_pred_df` in `predictEnrollment` and to `enroll_pred_df`, `event_pred_df`, `dropout_pred_df`, and `ongoing_pred_df` in `predictEvent`, summarized across simulated drawsws
+* simplified the prediction time grid in `predictEvent` by removing observed time points, which never exceed the cutoff day
+* fixed the dimension of built-in data sets interimData1, interimData2, and finalData.
+
 # eventPred 0.3.1
 
 * fix `unique()` call in `predictEvent` to correctly include user-specified `target_t` time points on the prediction grid by using `sort(unique(c(t, target_t + t0)))` instead of `sort(unique(t, target_t + t0))`
@@ -7,7 +14,7 @@
 * fix off-by-one denominator in Cox model extrapolation in `fitEvent` and `fitDropout` so that the weighted-average hazard is computed as `sum(bh$haz[idx]) / (tcut[M+1] - tcut[M-m_use+1])`, preventing an invalid `bh$time[0]` access when `m == M`
 * fix `saveInputs` handler in `app.R` to save `target_n`, `target_d`, `pilevel`, `nyears`, and `target_t` as raw `input$` values, ensuring the save/load round-trip is consistent and does not fail when `pred_at_t` is unchecked
 * remove bind_rows from app.R for shiny app as it is redundant and not needed
-* change time0Ongoing in `predictEvent` from time to cutoffdt - randdt + 1 so that prediction starts at cutoffdt for ongoing subjects
+* change time0Ongoing in predictEvent from time to cutoffdt - randdt + 1 so that prediction starts at cutoffdt for ongoing subjects
 * remove the vertical reference line at the earliest totalTime for ongoing subjects in prediction plots
 * add jsonlite and other shiny-app related packages to Suggests in DESCRIPTION with explicit minimum versions
 * add .Rhistory to .Rbuildignore

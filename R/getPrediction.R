@@ -1618,14 +1618,14 @@ getPrediction <- function(
 
       if (by_treatment) {
         subject_data <- data.table::rbindlist(list(
-          dt[get("event") | get("dropout"), `:=`(draw = 0)][
+          dt[get("event") | get("dropout")][, `:=`(draw = 0)][
             , mget(c("draw", "usubjid", "arrivalTime", "treatment",
                      "treatment_description", "time", "event",
                      "dropout", "totalTime"))],
           subject_data), use.names = TRUE)
       } else {
         subject_data <- data.table::rbindlist(list(
-          dt[get("event") | get("dropout"), `:=`(draw = 0)][
+          dt[get("event") | get("dropout")][, `:=`(draw = 0)][
             , mget(c("draw", "usubjid", "arrivalTime", "time",
                      "event", "dropout", "totalTime"))],
           subject_data), use.names = TRUE)

@@ -11,7 +11,7 @@ An object of class \code{tbl_df} (inherits from \code{tbl}, \code{data.frame}) w
 interimData1
 }
 \description{
-A data frame with 225 rows and 9 columns:
+A data frame with 224 rows and 9 columns:
 \describe{
 \item{\code{trialsdt}}{The trial start date}
 \item{\code{usubjid}}{The unique subject ID}

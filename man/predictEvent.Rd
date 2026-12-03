@@ -144,6 +144,14 @@ information such as the median, lower and upper percentiles for
 the estimated day and date to reach the target number of events,
 as well as simulated event data for both ongoing and new subjects.
 The data for the prediction plot is also included within this list.
+For time points after the data cutoff, the prediction data frames
+\code{enroll_pred_df}, \code{event_pred_df}, \code{dropout_pred_df},
+and \code{ongoing_pred_df} also include the median (\code{n_incr}),
+lower and upper percentiles (\code{lower_incr}, \code{upper_incr}),
+mean (\code{mean_incr}), and variance (\code{var_incr}) of the
+incremental count between the previous and the current time point,
+computed from the simulated draws. These columns are \code{NA} for
+observed time points and the first predicted time point.
 If target_t is specified, it additionally provides the median,
 lower, and upper percentiles of the event count at target_t,
 as well as the predictive probability of achieving the target

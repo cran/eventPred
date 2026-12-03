@@ -1,6 +1,6 @@
 #' Interim enrollment and event data before enrollment completion
 #'
-#' A data frame with 225 rows and 9 columns:
+#' A data frame with 224 rows and 9 columns:
 #' \describe{
 #'   \item{\code{trialsdt}}{The trial start date}
 #'   \item{\code{usubjid}}{The unique subject ID}
@@ -19,7 +19,7 @@
 
 #' Interim enrollment and event data after enrollment completion
 #'
-#' A data frame with 300 rows and 7 columns:
+#' A data frame with 300 rows and 9 columns:
 #' \describe{
 #'   \item{\code{trialsdt}}{The trial start date}
 #'   \item{\code{usubjid}}{The unique subject ID}
@@ -38,7 +38,7 @@
 
 #' Final enrollment and event data after achieving the target number of events
 #'
-#' A data frame with 300 rows and 7 columns:
+#' A data frame with 300 rows and 9 columns:
 #' \describe{
 #'   \item{\code{trialsdt}}{The trial start date}
 #'   \item{\code{usubjid}}{The unique subject ID}

@@ -107,6 +107,14 @@
 #' the estimated day and date to reach the target number of events,
 #' as well as simulated event data for both ongoing and new subjects.
 #' The data for the prediction plot is also included within this list.
+#' For time points after the data cutoff, the prediction data frames
+#' \code{enroll_pred_df}, \code{event_pred_df}, \code{dropout_pred_df},
+#' and \code{ongoing_pred_df} also include the median (\code{n_incr}),
+#' lower and upper percentiles (\code{lower_incr}, \code{upper_incr}),
+#' mean (\code{mean_incr}), and variance (\code{var_incr}) of the
+#' incremental count between the previous and the current time point,
+#' computed from the simulated draws. These columns are \code{NA} for
+#' observed time points and the first predicted time point.
 #' If target_t is specified, it additionally provides the median,
 #' lower, and upper percentiles of the event count at target_t,
 #' as well as the predictive probability of achieving the target
@@ -700,18 +708,14 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
   if (!by_treatment) {
     if (!is.null(newSubjects)) {
       # predicted number of subjects enrolled after data cut
-      dfb1 <- merge(
+      dfb1 <- add_increments(merge(
         data.table::data.table(t = t, dummy = 1),
         data.table::copy(nt)[, `:=`(dummy = 1)],
         by = "dummy", allow.cartesian = TRUE)[
           , list(nenrolled = sum(get("arrivalTime") <= get("t")) + n0),
-          by = c("t", "draw")][
-            , list(n = quantile(get("nenrolled"), probs = 0.5),
-                   pilevel = pilevel,
-                   lower = quantile(get("nenrolled"), probs = plower),
-                   upper = quantile(get("nenrolled"), probs = pupper),
-                   mean = mean(get("nenrolled")),
-                   var = var(get("nenrolled"))),
+          by = c("t", "draw")], "nenrolled", "draw")[
+            , summarize_draws(get("nenrolled"), get("nenrolled_incr"),
+                              pilevel),
             by = "t"]
     }
 
@@ -739,19 +743,23 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
     if (is.null(newSubjects)) { # existing subjects only
       # add predicted from data cut to specified years after data cut
       dfb1t0 <- dfa1[.N][, `:=`(
-        pilevel = pilevel, lower = get("n"), upper = get("n"))]
+        pilevel = pilevel, lower = get("n"), upper = get("n"),
+        n_incr = NA_real_, lower_incr = NA_real_, upper_incr = NA_real_,
+        mean_incr = NA_real_, var_incr = NA_real_)]
 
-      dfb1t1 <- data.table::copy(dfb1t0)[, `:=`(t = t1)]
+      dfb1t1 <- data.table::copy(dfb1t0)[, `:=`(
+        t = t1, n_incr = 0, lower_incr = 0, upper_incr = 0,
+        mean_incr = 0, var_incr = 0)]
 
       enroll_pred_df <- data.table::rbindlist(list(
-        dfa1, dfb1t0, dfb1t1), use.names = TRUE)[, `:=`(
+        dfa1, dfb1t0, dfb1t1), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Enrollment")]
     } else if (is.null(df)) { # new subjects only
       enroll_pred_df <- dfb1[, `:=`(parameter = "Enrollment")]
     } else { # existing and new subjects
       enroll_pred_df <- data.table::rbindlist(list(
-        dfa1, dfb1), use.names = TRUE)[, `:=`(
+        dfa1, dfb1), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Enrollment")]
     }
@@ -793,14 +801,12 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
           , list(nenrolled = sum(get("arrivalTime") <= get("t"))),
           by = c("treatment", "treatment_description", "t", "draw")]
 
-      dfb1 <- merge(dfb1, sum_by_trt, by = trtcols, all.x = TRUE)[
-        , `:=`(nenrolled = get("nenrolled") + get("n0"))][
-          , list(n = quantile(get("nenrolled"), probs = 0.5),
-                 pilevel = pilevel,
-                 lower = quantile(get("nenrolled"), probs = plower),
-                 upper = quantile(get("nenrolled"), probs = pupper),
-                 mean = mean(get("nenrolled")),
-                 var = var(get("nenrolled"))),
+      dfb1 <- add_increments(
+        merge(dfb1, sum_by_trt, by = trtcols, all.x = TRUE)[
+          , `:=`(nenrolled = get("nenrolled") + get("n0"))],
+        "nenrolled", c(trtcols, "draw"))[
+          , summarize_draws(get("nenrolled"), get("nenrolled_incr"),
+                            pilevel),
           by = c("treatment", "treatment_description", "t")]
     }
 
@@ -835,19 +841,23 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
     if (is.null(newSubjects)) { # existing subjects only
       # add predicted from data cut to specified years after data cut
       dfb1t0 <- dfa1[, .SD[.N], by = trtcols][, `:=`(
-        pilevel = pilevel, lower = get("n"), upper = get("n"))]
+        pilevel = pilevel, lower = get("n"), upper = get("n"),
+        n_incr = NA_real_, lower_incr = NA_real_, upper_incr = NA_real_,
+        mean_incr = NA_real_, var_incr = NA_real_)]
 
-      dfb1t1 <- data.table::copy(dfb1t0)[, `:=`(t = t1)]
+      dfb1t1 <- data.table::copy(dfb1t0)[, `:=`(
+        t = t1, n_incr = 0, lower_incr = 0, upper_incr = 0,
+        mean_incr = 0, var_incr = 0)]
 
       enroll_pred_df <- data.table::rbindlist(list(
-        dfa1, dfb1t0, dfb1t1), use.names = TRUE)[, `:=`(
+        dfa1, dfb1t0, dfb1t1), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Enrollment")]
     } else if (is.null(df)) { # new subjects only
       enroll_pred_df <- dfb1[, `:=`(parameter = "Enrollment")]
     } else { # existing and new subjects
       enroll_pred_df <- data.table::rbindlist(list(
-        dfa1, dfb1), use.names = TRUE)[, `:=`(
+        dfa1, dfb1), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Enrollment")]
     }
@@ -1746,10 +1756,10 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
   # observed time points
   if (!is.null(df)) {
     t2 = sort(unique(c(dt$arrivalTime, dt$totalTime)))
-    t = unique(c(t2[t2 >= t0], seq(t0, t1, 30), t1))
-  } else {
-    t = unique(c(seq(t0, t1, 30), t1))
   }
+
+  # time points at which to predict after data cut
+  t = unique(c(seq(t0, t1, 30), t1))
 
   # future time points at which to predict number of events
   if (!all(is.na(target_t))) {
@@ -1758,7 +1768,7 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
 
   if (!by_treatment) {
     # number of events, dropouts, and ongoing subjects after data cut
-    df1 = merge(
+    df1 = add_increments(merge(
       data.table::data.table(t = t, dummy = 1),
       data.table::copy(allSubjects)[, `:=`(dummy = 1)],
       by = "dummy", allow.cartesian = TRUE)[
@@ -1768,33 +1778,22 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
                                  get("dropout")),
                nongoing = sum(get("arrivalTime") <= get("t") &
                                 get("totalTime") > get("t"))),
-        by = c("t", "draw")]
+        by = c("t", "draw")],
+      c("nevents", "ndropouts", "nongoing"), "draw")
 
     # predicted number of events after data cut
-    dfb2 = df1[, list(n = quantile(get("nevents"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("nevents"), probs = plower),
-                      upper = quantile(get("nevents"), probs = pupper),
-                      mean = mean(get("nevents")),
-                      var = var(get("nevents"))),
+    dfb2 = df1[, summarize_draws(get("nevents"), get("nevents_incr"),
+                                 pilevel),
                by = c("t")]
 
     # predicted number of dropouts after data cut
-    dfb3 = df1[, list(n = quantile(get("ndropouts"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("ndropouts"), probs = plower),
-                      upper = quantile(get("ndropouts"), probs = pupper),
-                      mean = mean(get("ndropouts")),
-                      var = var(get("ndropouts"))),
+    dfb3 = df1[, summarize_draws(get("ndropouts"), get("ndropouts_incr"),
+                                 pilevel),
                by = c("t")]
 
     # predicted number of subjects at risk after data cut
-    dfb4 = df1[, list(n = quantile(get("nongoing"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("nongoing"), probs = plower),
-                      upper = quantile(get("nongoing"), probs = pupper),
-                      mean = mean(get("nongoing")),
-                      var = var(get("nongoing"))),
+    dfb4 = df1[, summarize_draws(get("nongoing"), get("nongoing_incr"),
+                                 pilevel),
                by = c("t")]
 
     if (!is.null(df)) {
@@ -1860,19 +1859,19 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
 
       # concatenate events before and after data cut
       event_pred_df <- data.table::rbindlist(list(
-        dfa2, dfb2), use.names = TRUE)[, `:=`(
+        dfa2, dfb2), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Event")]
 
       # concatenate dropouts before and after data cut
       dropout_pred_df <- data.table::rbindlist(list(
-        dfa3, dfb3), use.names = TRUE)[, `:=`(
+        dfa3, dfb3), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Dropout")]
 
       # concatenate ongoing subjects before and after data cut
       ongoing_pred_df <- data.table::rbindlist(list(
-        dfa4, dfb4), use.names = TRUE)[, `:=`(
+        dfa4, dfb4), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Ongoing")]
     } else {
@@ -2042,7 +2041,7 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
               ggplot2::annotate(
                 "text", x = max(dfs$date) - 0.05*diff(range(dfs$date)),
                 y = target_d, label = "target events",
-                hjust = 1, vjust = 0, size = 4)
+                hjust = 1, vjust = -0.5, size = 4)
           }
         }
       } else { # at design stage
@@ -2155,7 +2154,7 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
       use.names = TRUE)
 
     # number of events, dropouts, and ongoing subjects after data cut
-    df1 = merge(
+    df1 = add_increments(merge(
       data.table::data.table(t = t, dummy = 1),
       data.table::copy(allSubjects2)[, `:=`(dummy = 1)],
       by = "dummy", allow.cartesian = TRUE)[
@@ -2165,33 +2164,22 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
                                  get("dropout")),
                nongoing = sum(get("arrivalTime") <= get("t") &
                                 get("totalTime") > get("t"))),
-        by = c("treatment", "treatment_description", "t", "draw")]
+        by = c("treatment", "treatment_description", "t", "draw")],
+      c("nevents", "ndropouts", "nongoing"), c(trtcols, "draw"))
 
     # predicted number of events after data cut
-    dfb2 = df1[, list(n = quantile(get("nevents"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("nevents"), probs = plower),
-                      upper = quantile(get("nevents"), probs = pupper),
-                      mean = mean(get("nevents")),
-                      var = var(get("nevents"))),
+    dfb2 = df1[, summarize_draws(get("nevents"), get("nevents_incr"),
+                                 pilevel),
                by = trttcols]
 
     # predicted number of dropouts after data cut
-    dfb3 = df1[, list(n = quantile(get("ndropouts"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("ndropouts"), probs = plower),
-                      upper = quantile(get("ndropouts"), probs = pupper),
-                      mean = mean(get("ndropouts")),
-                      var = var(get("ndropouts"))),
+    dfb3 = df1[, summarize_draws(get("ndropouts"), get("ndropouts_incr"),
+                                 pilevel),
                by = trttcols]
 
     # predicted number of subjects at risk after data cut
-    dfb4 = df1[, list(n = quantile(get("nongoing"), probs = 0.5),
-                      pilevel = pilevel,
-                      lower = quantile(get("nongoing"), probs = plower),
-                      upper = quantile(get("nongoing"), probs = pupper),
-                      mean = mean(get("nongoing")),
-                      var = var(get("nongoing"))),
+    dfb4 = df1[, summarize_draws(get("nongoing"), get("nongoing_incr"),
+                                 pilevel),
                by = trttcols]
 
 
@@ -2270,19 +2258,19 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
 
       # concatenate events before and after data cut
       event_pred_df <- data.table::rbindlist(list(
-        dfa2, dfb2), use.names = TRUE)[, `:=`(
+        dfa2, dfb2), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Event")]
 
       # concatenate dropouts before and after data cut
       dropout_pred_df <- data.table::rbindlist(list(
-        dfa3, dfb3), use.names = TRUE)[, `:=`(
+        dfa3, dfb3), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Dropout")]
 
       # concatenate ongoing subjects before and after data cut
       ongoing_pred_df <- data.table::rbindlist(list(
-        dfa4, dfb4), use.names = TRUE)[, `:=`(
+        dfa4, dfb4), use.names = TRUE, fill = TRUE)[, `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")),
           parameter = "Ongoing")]
     } else {
@@ -2447,7 +2435,7 @@ predictEvent <- function(df = NULL, target_d = NA, newSubjects = NULL,
               g1[[1]] <- g1[[1]] +
                 ggplot2::annotate("text", x = cutoffdt, y = 0,
                                   label = "cutoff", angle = 90,
-                                  vjust = -0.5, size = 4)
+                                  vjust = 0, size = 4)
             }
 
             if (showEvent) {

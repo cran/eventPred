@@ -72,6 +72,14 @@
 #' time to reach the target number of subjects, as well as simulated
 #' enrollment data for new subjects. The data for the
 #' prediction plot is also included within the list.
+#' For time points after the data cutoff, the prediction data frame
+#' \code{enroll_pred_df} also includes the median (\code{n_incr}),
+#' lower and upper percentiles (\code{lower_incr}, \code{upper_incr}),
+#' mean (\code{mean_incr}), and variance (\code{var_incr}) of the
+#' incremental number of subjects enrolled between the previous and
+#' the current time point, computed from the simulated draws. These
+#' columns are \code{NA} for observed time points and the first
+#' predicted time point.
 #'
 #' @author Kaifeng Lu, \email{kaifenglu@@gmail.com}
 #'
@@ -494,18 +502,14 @@ predictEnrollment <- function(df = NULL, target_n = NA,
   # prediction plot
   if (!by_treatment) {
     # predicted number of subjects enrolled after data cut
-    dfb1 <- merge(
+    dfb1 <- add_increments(merge(
       data.table::data.table(t = t, dummy = 1),
       data.table::copy(newSubjects)[, `:=`(dummy = 1)],
       by = "dummy", allow.cartesian = TRUE)[
         , list(nenrolled = sum(get("arrivalTime") <= get("t")) + n0),
-        by = c("t", "draw")][
-          , list(n = quantile(get("nenrolled"), probs = 0.5),
-                 pilevel = pilevel,
-                 lower = quantile(get("nenrolled"), probs = plower),
-                 upper = quantile(get("nenrolled"), probs = pupper),
-                 mean = mean(get("nenrolled")),
-                 var = var(get("nenrolled"))),
+        by = c("t", "draw")], "nenrolled", "draw")[
+          , summarize_draws(get("nenrolled"), get("nenrolled_incr"),
+                            pilevel),
           by = "t"]
 
     if (!is.null(df)) {
@@ -527,7 +531,8 @@ predictEnrollment <- function(df = NULL, target_n = NA,
         df0, dfa1, dft0), use.names = TRUE)[, .SD[.N], by = "t"]
 
       # concatenate subjects enrolled before and after data cut
-      dfs <- data.table::rbindlist(list(dfa1, dfb1), use.names = TRUE)[
+      dfs <- data.table::rbindlist(list(dfa1, dfb1),
+                                   use.names = TRUE, fill = TRUE)[
         order(get("t")), `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")))]
 
@@ -622,14 +627,12 @@ predictEnrollment <- function(df = NULL, target_n = NA,
         , list(nenrolled = sum(get("arrivalTime") <= get("t"))),
         by = c("treatment", "treatment_description", "t", "draw")]
 
-    dfb1 <- merge(dfb1, sum_by_trt, by = trtcols, all.x = TRUE)[
-      , `:=`(nenrolled = get("nenrolled") + get("n0"))][
-        , list(n = quantile(get("nenrolled"), probs = 0.5),
-               pilevel = pilevel,
-               lower = quantile(get("nenrolled"), probs = plower),
-               upper = quantile(get("nenrolled"), probs = pupper),
-               mean = mean(get("nenrolled")),
-               var = var(get("nenrolled"))),
+    dfb1 <- add_increments(
+      merge(dfb1, sum_by_trt, by = trtcols, all.x = TRUE)[
+        , `:=`(nenrolled = get("nenrolled") + get("n0"))],
+      "nenrolled", c(trtcols, "draw"))[
+        , summarize_draws(get("nenrolled"), get("nenrolled_incr"),
+                          pilevel),
         by = c("treatment", "treatment_description", "t")]
 
     if (!is.null(df)) {
@@ -658,7 +661,8 @@ predictEnrollment <- function(df = NULL, target_n = NA,
           , .SD[.N], by = c("treatment", "treatment_description", "t")]
 
       # concatenate subjects enrolled before and after data cut
-      dfs <- data.table::rbindlist(list(dfa1, dfb1), use.names = TRUE)[
+      dfs <- data.table::rbindlist(list(dfa1, dfb1),
+                                   use.names = TRUE, fill = TRUE)[
         do.call("order", mget(c("treatment", "t"))), `:=`(
           date = as.Date(get("t") - 1, origin = get("trialsdt")))]
 

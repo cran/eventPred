@@ -93,6 +93,14 @@ such as the median, lower and upper percentiles for the estimated
 time to reach the target number of subjects, as well as simulated
 enrollment data for new subjects. The data for the
 prediction plot is also included within the list.
+For time points after the data cutoff, the prediction data frame
+\code{enroll_pred_df} also includes the median (\code{n_incr}),
+lower and upper percentiles (\code{lower_incr}, \code{upper_incr}),
+mean (\code{mean_incr}), and variance (\code{var_incr}) of the
+incremental number of subjects enrolled between the previous and
+the current time point, computed from the simulated draws. These
+columns are \code{NA} for observed time points and the first
+predicted time point.
 }
 \description{
 Utilizes a pre-fitted enrollment model to generate

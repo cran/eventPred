@@ -322,3 +322,64 @@ pmodavg <- function(t, theta, w1, q = 0, x = 1, lower.tail = TRUE,
   p
 }
 
+
+#' @title Add incremental counts to simulated cumulative counts
+#' @description For each simulated draw (and treatment group), computes
+#'   the change in each cumulative count between the previous and the
+#'   current time point. The increment is \code{NA} at the first
+#'   time point.
+#'
+#' @param dt A data.table with columns \code{t}, the columns in
+#'   \code{by}, and the cumulative count columns in \code{cols}.
+#' @param cols The names of the cumulative count columns.
+#' @param by The grouping columns, which should include \code{draw}.
+#'
+#' @return \code{dt} with additional columns named
+#'   \code{paste0(cols, "_incr")}, sorted by \code{by} and \code{t}.
+#'
+#' @noRd
+add_increments <- function(dt, cols, by) {
+  data.table::setorderv(dt, c(by, "t"))
+  dt[, (paste0(cols, "_incr")) := lapply(
+    .SD, function(x) x - data.table::shift(x)),
+    by = by, .SDcols = cols]
+  dt
+}
+
+
+#' @title Summarize simulated cumulative and incremental counts
+#' @description Computes the median, prediction limits, mean, and
+#'   variance across simulated draws for both the cumulative count and
+#'   the incremental count since the previous time point.
+#'
+#' @param x The cumulative counts across draws.
+#' @param x_incr The incremental counts across draws.
+#' @param pilevel The prediction interval level.
+#'
+#' @return A list with elements \code{n}, \code{pilevel}, \code{lower},
+#'   \code{upper}, \code{mean}, \code{var}, \code{n_incr},
+#'   \code{lower_incr}, \code{upper_incr}, \code{mean_incr},
+#'   and \code{var_incr}.
+#'
+#' @noRd
+summarize_draws <- function(x, x_incr, pilevel) {
+  plower = (1 - pilevel)/2
+  probs = c(0.5, plower, 1 - plower)
+  q = quantile(x, probs = probs, names = FALSE)
+
+  if (all(is.na(x_incr))) {
+    q_incr = rep(NA_real_, 3)
+    mean_incr = NA_real_
+    var_incr = NA_real_
+  } else {
+    q_incr = quantile(x_incr, probs = probs, names = FALSE)
+    mean_incr = mean(x_incr)
+    var_incr = var(x_incr)
+  }
+
+  list(n = q[1], pilevel = pilevel, lower = q[2], upper = q[3],
+       mean = mean(x), var = var(x),
+       n_incr = q_incr[1], lower_incr = q_incr[2], upper_incr = q_incr[3],
+       mean_incr = mean_incr, var_incr = var_incr)
+}
+
